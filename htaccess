@@ -1,0 +1,30 @@
+# --------------------------------------------------------------------------
+# ZKTeco ADMS & CodeIgniter URL Rewriting
+# --------------------------------------------------------------------------
+# Author   : Ali Azgor Hridoy
+# Git User : @sumuhridoy2002
+# Project  : MSMLOGISTICS ERP Integration
+# Purpose  : Route biometric hardware requests and manage CI clean URLs.
+# --------------------------------------------------------------------------
+
+RewriteEngine on
+
+# 1. ZKTeco Device Handlers
+# Maps the device's hardcoded paths to our custom Zkteco Controller.
+# L (Last) prevents further rule processing, QSA preserves query strings (like ?SN=).
+RewriteRule ^iclock/cdata$ index.php/zkteco/receiver [L,QSA]
+RewriteRule ^iclock/getrequest$ index.php/zkteco/receiver [L,QSA]
+
+RewriteCond $1 !^(index\.php|resources|robots\.txt)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php/$1 [L,QSA]
+RewriteCond %{HTTP:Authorization} ^(.+)$
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php74” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php74 .php .php7 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit

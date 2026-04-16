@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ZKTeco Integration Manual (PHP/CI/Laravel)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 65%; margin: 40px auto; padding: 20px; border: 1px solid #ddd; }
+        h1 { color: #2c3e50; border-bottom: 2px solid #2c3e50; }
+        h2 { color: #e67e22; margin-top: 30px; }
+        code { background: #f4f4f4; border: 1px solid #ddd; padding: 2px 5px; border-radius: 4px; font-family: 'Courier New', Courier, monospace; }
+        pre { background: #2d2d2d; color: #ccc; padding: 15px; border-radius: 6px; overflow-x: auto; }
+        .success { color: #27ae60; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 12px; text-align: left; }
+        th { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+
+    <h1>ZKTeco MB10-VL Integration Manual (PHP/CI/Laravel)</h1>
+    <p><strong>System:</strong> CodeIgniter 3 (ADMS/Cloud Mode)</p>
+    <p><strong>Status:</strong> <span class="success">Verified & Functional</span></p>
+
+    <h2>01. Database Schema</h2>
+    <pre>CREATE TABLE attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id VARCHAR(50) NOT NULL,
+    check_time DATETIME NOT NULL,
+    device_sn VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_attendance (user_id, check_time, device_sn)
+);</pre>
+
+    <h2>02. Server Configuration (.htaccess)</h2>
+    <p>Ensures <code>/iclock/cdata</code> is routed to the CI Controller.</p>
+    <pre>RewriteEngine On
+RewriteRule ^iclock/cdata$ index.php/zkteco/receiver [L,QSA]
+RewriteRule ^iclock/getrequest$ index.php/zkteco/receiver [L,QSA]</pre>
+
+    <h2>03. PHP Implementation (Controller)</h2>
+    <pre>&lt;?php
+class Zkteco extends CI_Controller
+{
+    public function receiver()
+    {
+        $sn = $this->input->get('SN');
+
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            echo "OK"; return;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $raw_data = file_get_contents("php://input");
+            $rows = explode("\n", $raw_data);
+            foreach ($rows as $row) {
+                $cols = explode("\t", $row);
+                if (count($cols) >= 2 && is_numeric($cols[0])) {
+                    $this->db->insert('attendance', [
+                        'user_id' => $cols[0],
+                        'check_time' => $cols[1],
+                        'device_sn' => $sn
+                    ]);
+                }
+            }
+            echo "OK";
+        }
+    }
+}</pre>
+
+    <h2>04. Captured Testing Logs (Verified Data)</h2>
+    <p>The following table represents the raw data intercepted from the ZKTeco MB10-VL device during the integration phase.</p>
+    <table>
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Type</th>
+                <th>Log Details / Payload Excerpt</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>21:07:09</td>
+                <td><strong>Handshake</strong></td>
+                <td>Handshake from SN: UDP3251600639 (Device Online)</td>
+            </tr>
+            
+            <tr>
+                <td>21:08:04</td>
+                <td><strong>Attendance (Face)</strong></td>
+                <td>User ID: 2 | Time: 2026-04-10 21:08:03 | Mode: 15 (Face)</td>
+            </tr>
+            <tr>
+                <td>21:08:56</td>
+                <td><strong>Attendance (Finger)</strong></td>
+                <td>User ID: 3 | Time: 2026-04-10 21:08:55 | Mode: 1 (Finger)</td>
+            </tr>
+            <tr>
+                <td>21:10:24</td>
+                <td><strong>Attendance (Finger)</strong></td>
+                <td>User ID: 3 | Time: 2026-04-10 21:10:23 | Mode: 1 (Finger)</td>
+            </tr>
+            <tr>
+                <td>21:11:43</td>
+                <td><strong>Attendance (Finger)</strong></td>
+                <td>User ID: 4 | Time: 2026-04-10 21:11:42 | Mode: 1 (Finger)</td>
+            </tr>
+            <tr>
+                <td>21:14:55</td>
+                <td><strong>Attendance (Face)</strong></td>
+                <td>User ID: 2 | Time: 2026-04-10 21:14:53 | Mode: 15 (Face)</td>
+            </tr>
+
+            <tr>
+                <td>21:08:48</td>
+                <td><strong>User Creation</strong></td>
+                <td>USER PIN=3 | Privilege: 0 | Group: 1 (Enrollment Success)</td>
+            </tr>
+            <tr>
+                <td>21:11:20</td>
+                <td><strong>User Creation</strong></td>
+                <td>USER PIN=4 | Privilege: 0 | Group: 1 (Enrollment Success)</td>
+            </tr>
+
+            <tr>
+                <td>21:08:49</td>
+                <td><strong>FP Template</strong></td>
+                <td>FP PIN=3 | FID=6 | Size=1104 | Template Data Captured</td>
+            </tr>
+            <tr>
+                <td>21:11:26</td>
+                <td><strong>FP Template</strong></td>
+                <td>FP PIN=4 | FID=6 | Size=1212 | Template Data Captured</td>
+            </tr>
+
+            <tr>
+                <td>21:11:25</td>
+                <td><strong>Operation Log</strong></td>
+                <td>OPLOG 30 (User Registration Action) for PIN: 4</td>
+            </tr>
+            <tr>
+                <td>21:12:43</td>
+                <td><strong>Operation Log</strong></td>
+                <td>OPLOG 4 (System Settings/Menu accessed)</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>05. Device Setup</h2>
+    <ul>
+        <li><strong>Server Address:</strong> erp.msmlogisticsltd.com</li>
+        <li><strong>Port:</strong> 443/80 (HTTPS)</li>
+        <li><strong>Domain Name:</strong> ON</li>
+        <li><strong>HTTPS:</strong> ON (OFF for testing)</li>
+    </ul>
+
+</body>
+</html>
